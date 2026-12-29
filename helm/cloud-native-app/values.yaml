@@ -1,0 +1,42 @@
+replicaCount: 2
+image:
+  repository: cloud-native-app
+  tag: "local"
+  pullPolicy: IfNotPresent
+serviceAccount:
+  create: true
+  name: ""
+service:
+  type: ClusterIP
+  port: 80
+ingress:
+  enabled: false
+  className: nginx
+  host: app.example.com
+  tls: []
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 60
+  scaleDownStabilizationSeconds: 300
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+env:
+  APP_NAME: Cloud Native Demo
+  APP_VERSION: "1.0.0"
+  MAX_WORK_ITERATIONS: "2000000"
+  MAX_CONCURRENT_WORK: "2"
+  LOG_LEVEL: INFO
+monitoring:
+  serviceMonitor:
+    enabled: false
+    release: monitoring
+pdb:
+  enabled: true
+  minAvailable: 1

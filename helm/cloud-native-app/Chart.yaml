@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cloud-native-app
+description: FastAPI application with CPU autoscaling and Prometheus monitoring
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

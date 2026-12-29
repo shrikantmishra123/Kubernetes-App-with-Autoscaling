@@ -1,0 +1,5 @@
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 4
+env:
+  APP_VERSION: "dev"

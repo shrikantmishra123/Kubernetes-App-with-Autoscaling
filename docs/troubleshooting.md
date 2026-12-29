@@ -1,0 +1,12 @@
+# Troubleshooting
+
+- **ImagePullBackOff:** `kubectl -n cloud-native describe pod <POD>`; verify image path/tag, node identity registry-read permission, and network access. Local Docker images are not automatically present on cloud nodes.
+- **Pod Pending:** inspect `kubectl describe pod`, node capacity, quotas, IP availability, and node autoscaler limits. Surge deployments need extra capacity.
+- **HPA unknown:** `kubectl get apiservices | grep metrics.k8s.io`, `kubectl top nodes`, and `kubectl describe hpa -n cloud-native demo-cloud-native-app`. Verify Metrics Server and CPU requests; allow metrics time to appear.
+- **No Grafana data:** check `kubectl -n cloud-native get servicemonitor`, its release label, Prometheus monitor namespace selectors and targets, and healthy kube-state-metrics/kubelet scrapes. Check dashboard datasource and labels.
+- **ServiceMonitor unknown kind:** install kube-prometheus-stack CRDs before applying production chart values, or disable `monitoring.serviceMonitor.enabled`.
+- **Connection fails:** inspect `kubectl -n cloud-native get svc,endpointslice,pods`; check ready endpoints, ingress class/controller, firewall, DNS, external IP and cloud load balancer health. A ClusterIP is not publicly reachable.
+- **429 or latency test fails:** work has a per-process concurrency limit and CPU is deliberately constrained. Lower VUs/work iterations or scale resources; record the actual result rather than hiding failures.
+- **Rollout stuck:** `kubectl -n cloud-native rollout status deployment/demo-cloud-native-app`, `kubectl -n cloud-native describe deployment demo-cloud-native-app`, `kubectl -n cloud-native logs <POD>`, and `helm history demo -n cloud-native`. Check readiness, image pull, resource availability and Helm rollback.
+- **GitHub OIDC denied:** confirm the provider condition matches the repository, main ref and production environment; verify service-account impersonation, environment approval, cluster access, registry IAM, and namespace RoleBinding. Workload identity propagation can take time.
+- **Cloud costs continue:** inspect provider billing and inventory for node disks, load balancers, addresses, monitoring volumes, logs and registry images after deleting the cluster.

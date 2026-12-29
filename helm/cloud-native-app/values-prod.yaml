@@ -1,0 +1,9 @@
+image:
+  pullPolicy: IfNotPresent
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 10
+monitoring:
+  serviceMonitor:
+    enabled: true
+    release: monitoring

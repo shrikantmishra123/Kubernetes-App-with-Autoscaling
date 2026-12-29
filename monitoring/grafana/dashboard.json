@@ -1,0 +1,21 @@
+{
+  "title": "Cloud Native Application",
+  "uid": "cloud-native-app",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["kubernetes", "fastapi"],
+  "timezone": "browser",
+  "refresh": "15s",
+  "time": {"from": "now-1h", "to": "now"},
+  "templating": {"list": [{"name": "DS_PROMETHEUS", "label": "Prometheus", "type": "datasource", "query": "prometheus", "current": {"text": "Prometheus", "value": "Prometheus"}}]},
+  "panels": [
+    {"id": 1, "title": "Requests per second", "type": "timeseries", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "targets": [{"expr": "sum(rate(app_http_requests_total{namespace=\"cloud-native\"}[5m]))", "legendFormat": "requests/s"}]},
+    {"id": 2, "title": "HTTP 5xx fraction", "type": "timeseries", "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "targets": [{"expr": "sum(rate(app_http_requests_total{namespace=\"cloud-native\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(app_http_requests_total{namespace=\"cloud-native\"}[5m])), 0.001)", "legendFormat": "error fraction"}]},
+    {"id": 3, "title": "Request latency p95 (seconds)", "type": "timeseries", "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(app_http_request_duration_seconds_bucket{namespace=\"cloud-native\"}[5m])))", "legendFormat": "p95"}]},
+    {"id": 4, "title": "Container CPU (cores)", "type": "timeseries", "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "targets": [{"expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"cloud-native\",container=\"app\"}[5m]))", "legendFormat": "CPU cores"}]},
+    {"id": 5, "title": "Container memory (bytes)", "type": "timeseries", "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "targets": [{"expr": "sum(container_memory_working_set_bytes{namespace=\"cloud-native\",container=\"app\"})", "legendFormat": "working set"}]},
+    {"id": 6, "title": "Running pods", "type": "timeseries", "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "targets": [{"expr": "sum(kube_deployment_status_replicas_available{namespace=\"cloud-native\",deployment=\"demo-cloud-native-app\"})", "legendFormat": "available"}]},
+    {"id": 7, "title": "HPA replicas", "type": "timeseries", "gridPos": {"x": 0, "y": 24, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "targets": [{"expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"cloud-native\",horizontalpodautoscaler=\"demo-cloud-native-app\"}", "legendFormat": "desired"}, {"expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"cloud-native\",horizontalpodautoscaler=\"demo-cloud-native-app\"}", "legendFormat": "current"}]},
+    {"id": 8, "title": "Application scrape availability", "type": "timeseries", "gridPos": {"x": 12, "y": 24, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "targets": [{"expr": "avg(up{namespace=\"cloud-native\",service=\"demo-cloud-native-app\"})", "legendFormat": "fraction up"}]}
+  ]
+}

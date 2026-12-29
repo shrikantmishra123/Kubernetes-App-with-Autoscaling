@@ -1,0 +1,75 @@
+name: Deploy GKE
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: production-gke
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.17.3
+      - name: Configure registry and cluster
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          CLUSTER: ${{ vars.GKE_CLUSTER }}
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          gcloud container clusters get-credentials "$CLUSTER" --region "$REGION" --project "$PROJECT"
+      - name: Build immutable image
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: docker build -t "${REGION}-docker.pkg.dev/${PROJECT}/${REPOSITORY}/cloud-native-app:${SHA}" .
+      - uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_ARTIFACT_REPOSITORY }}/cloud-native-app:${{ github.event.workflow_run.head_sha }}
+          format: table
+          exit-code: '1'
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+      - name: Push image
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: docker push "${REGION}-docker.pkg.dev/${PROJECT}/${REPOSITORY}/cloud-native-app:${SHA}"
+      - name: Deploy and verify
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          helm lint helm/cloud-native-app
+          helm upgrade --install demo helm/cloud-native-app --namespace cloud-native -f helm/cloud-native-app/values-prod.yaml --set-string image.repository="${REGION}-docker.pkg.dev/${PROJECT}/${REPOSITORY}/cloud-native-app" --set-string image.tag="$SHA" --set-string env.APP_VERSION="$SHA" --atomic --wait --timeout 10m
+          kubectl -n cloud-native rollout status deployment/demo-cloud-native-app --timeout=5m
+          kubectl -n cloud-native port-forward service/demo-cloud-native-app 18080:80 > /tmp/port-forward.log 2>&1 &
+          PF=$!
+          trap 'kill "$PF" || true' EXIT
+          for attempt in $(seq 1 30); do curl --fail --silent http://127.0.0.1:18080/ready && break; sleep 1; done
+          curl --fail --silent http://127.0.0.1:18080/api/version | grep -F "$SHA"
